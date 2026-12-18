@@ -1,14 +1,20 @@
-# Failles des dépendances · point du 2026-11-04
+# Failles des dépendances · point du 2026-12-18
 
-Toutes les failles connues sont dans des dépendances **de développement** (outils de build, de test, de lint, CLI Vercel), aucune dans le code servi. Les copies corrigeables **dans leur version majeure** sont corrigées par des `overrides` (`package.json`) ; les autres sont écartées ci-dessous, avec leur risque.
+Toutes les failles connues sont dans des dépendances **de développement** (outils de build, de test, de lint, CLI Vercel), aucune dans le code servi. Les copies corrigeables **dans leur version majeure** sont corrigées par des `overrides` (`package.json`) ; les autres sont acceptées par écrit, avec leur risque, dans [`security/accepted-advisories.json`](../security/accepted-advisories.json), **seule source de vérité** (résumé plus bas).
 
-`npm audit` : 56 (1 critique, 22 hautes, 33 modérées) → 41 (0 critique, 10 hautes, 31 modérées). `npm audit --omit=dev` : 4 modérées, inchangé (esbuild via `drizzle-kit`, voir plus bas) ; `npm audit --omit=dev --omit=optional` : 0. Les 41 restantes ne sont que les écarts de ce tableau, comptées une fois par paquet qui les embarque.
+`npm audit` du 2026-12-18 : 39 (0 critique, 13 hautes, 26 modérées), comptées une fois par paquet qui les embarque, soit 47 avis, tous dans la liste. `npm audit --omit=dev` : 4 modérées (esbuild via `drizzle-kit`, voir plus bas) ; `npm audit --omit=dev --omit=optional` : 0. Point du 2026-11-04, avant les overrides : 56 (1 critique, 22 hautes, 33 modérées).
+
+## La barrière
+
+À chaque PR (job `supply-chain`) et à chaque `npm run ci`, `scripts/audit-gate.mjs` lit `npm audit --json` et échoue sur tout avis absent de la liste, ou dont l'entrée a dépassé sa date de revue (`reviewBy`, 90 jours) ; sur `npm audit --omit=dev`, seules passent les entrées marquées `outsideServedCode`. Une entrée dont l'avis a disparu n'est qu'un avertissement sur une PR (la PR Dependabot qui corrige une faille reste verte), mais fait échouer `audit-stale` dans `weekly.yml` tant qu'elle n'est pas retirée. Le script n'affiche que des identifiants GHSA et des noms de paquets.
+
+Ajouter une entrée : identifiant GHSA, paquet, copie(s), qui l'amène, raison (pourquoi pas corrigé, et le risque chez nous), `reviewBy` à 90 jours. Jamais une entrée sans raison écrite, ni la liste vidée pour faire passer la barrière.
 
 ## Règles
 
 - Un override par version majeure (`"tar@7": "^7.5.24"`) : il ne touche que les copies de cette majeure, jamais une autre (`ajv@6` d'ESLint, `zod@3` de la CLI Vercel restent les leurs).
 - Aucune montée de version majeure par override. Pour esbuild en `0.x`, chaque version mineure est une majeure (`0.18` → `0.25` en est une).
-- Preuve que la CLI Vercel marche encore : `vercel build --prod` hors du dépôt, avec un `.vercel/project.json` factice et des variables factices, binaire natif et CLI JavaScript (`VERCEL_CLI_USE_NATIVE_BINARY=0`, qui charge les paquets du lockfile) : même `.vercel/output` qu'avant les overrides.
+- Preuve que la CLI Vercel marche encore : le job `vercel-build` de chaque PR (`scripts/vercel-build-check.sh` : `vercel build --prod`, projet et variables factices, sans jeton, puis le cron de `vercel.json` dans la sortie). En local, le même script, après `npm ci`, dans une copie jetable du dépôt (il écrase `.vercel/`) ; ajouter `VERCEL_CLI_USE_NATIVE_BINARY=0` pour essayer aussi la CLI JavaScript, qui charge les paquets du lockfile.
 - `"zod@4": "$zod"` suit la `zod` de l'appli (npm refuse un override différent d'une dépendance directe) : à retirer ou réécrire si l'appli change de version majeure de `zod`, sinon `$zod` ferait monter d'une majeure les copies `zod@4` de la CLI Vercel.
 - À revoir à chaque montée de la CLI Vercel, d'ESLint, de Stryker, de Lighthouse ou de `drizzle-kit` ; un override se retire dès que l'outil embarque la version corrigée.
 
@@ -29,13 +35,17 @@ Toutes les failles connues sont dans des dépendances **de développement** (out
 | `semver@6` | 6.3.1 → 6.3.2 | GHSA-rfgr-cjwv-66j6 | ESLint (`eslint-plugin-import`, `eslint-plugin-react`, `@babel/core`), `vercel` (`@vercel/redwood`) |
 | `glob@13` | 13.0.6 → 13.0.7 (1 avis sur 3) | GHSA-3g3m-2fjr-6pw4 | `vercel` (`@vercel/nft`) |
 
-## Écartées
+## Acceptées (résumé)
 
-| Paquet (copie) | Amené par | Avis | Pourquoi pas corrigé | Risque chez nous |
-| --- | --- | --- | --- | --- |
-| `undici@5` (5.29.0) | `vercel`, `@vercel/node` | 16 avis, dont GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-vrm6-8vpv-qv8q, GHSA-v9p9-hfj2-hcw8, GHSA-vxpw-j846-p89q (hauts) | Corrigé seulement en 6.29.1 : montée majeure. Les copies 6, 7 et 8 sont déjà corrigées. | Client HTTP de la CLI, qui ne parle qu'à l'API Vercel (CI, job `build`) et à `@vercel/node` (`vercel dev`, jamais lancé). Pas d'entrée non fiable. |
-| `@fastify/busboy@2` (2.1.1) | `undici@5` | GHSA-x8mw-p69m-v3mx (haute), GHSA-gxm5-99cw-xjw9 | GHSA-x8mw-p69m-v3mx corrigé en 3.2.1, GHSA-gxm5-99cw-xjw9 en 3.2.2 : montée majeure, liée à `undici@5`. | Analyse les envois multipart reçus par `undici@5` : la CLI n'en reçoit aucun. |
-| `zod@3` (3.22.4) | `vercel` (`@vercel/backends`, `express`, `hono`, `python-analysis`) | GHSA-mrhx-c7xc-m3w5 (haute) | Corrigé seulement en 4.6.6 : montée majeure. | Sert aux builders de backends (Express, Hono, Python) de la CLI, que notre projet Next n'utilise pas. La `zod` de l'appli est en 4.6.7. |
-| `minimatch@10` (10.2.6) | ESLint, `typescript-eslint`, Stryker, `glob@13` | GHSA-g3hv-75wg-m249 (modérée) | Corrigé seulement en 11.0.1 : montée majeure. | Motifs de fichiers écrits dans nos configurations (lint, mutation, traçage des fichiers du build), pas d'entrée non fiable. |
-| `glob@13` (13.0.6) | Lighthouse (`@sentry/bundler-plugins`), `@vercel/nft` | GHSA-3g3m-2fjr-6pw4 (modérée) | Corrigé seulement en 14.0.2 : montée majeure. | Annulation par `AbortSignal` ignorée : un parcours de fichiers locaux dure plus longtemps. Aucun appel annulé chez nous. |
-| `esbuild@0.18` (0.18.20) | `drizzle-kit` (`@esbuild-kit/esm-loader`) | GHSA-67mh-4wv8-2f99 (modérée) | Corrigé en 0.25.0 : montée majeure en `0.x`. | L'avis porte sur le serveur de dev d'esbuild, jamais lancé ; le code de `drizzle-kit` ne charge même pas `@esbuild-kit` (dépendance déclarée, inutilisée). Seul reste de `npm audit --omit=dev` : `drizzle-kit` y figure parce qu'il est aussi un pair facultatif de `better-auth`, jamais installé en prod. Voir I3 de `security-audit-2.0.md`. |
+Le détail, avis par avis, est dans [`security/accepted-advisories.json`](../security/accepted-advisories.json) ; ce tableau n'en est que la vue d'ensemble au 2026-12-18. Aucune n'a de correctif sans montée de version majeure.
+
+| Paquet (copie) | Amené par | Avis | Risque chez nous |
+| --- | --- | --- | --- |
+| `tar@7` (7.5.24) | `vercel` (`@vercel/container`, `@vercel/fun`, `@vercel/nft`) | 22 (hauts et modérés), corrigés en 8.0.0 | La CLI n'extrait que des archives qu'elle télécharge elle-même (`vercel dev`, jamais lancé ; images de conteneur, inutilisées par un projet Next). |
+| `undici@5` (5.29.0) | `vercel`, `@vercel/node` | 16, dont des hauts, corrigés en 6.x | Client HTTP de la CLI, qui ne parle qu'à l'API Vercel. Les copies 6, 7 et 8 sont déjà corrigées. |
+| `@fastify/busboy@2` (2.1.1) | `undici@5` | 2, dont un haut, corrigés en 3.2.x | Envois multipart reçus par `undici@5` : la CLI n'en reçoit aucun. |
+| `zod@3` (3.22.4) | `vercel` (`@vercel/backends`, `express`, `hono`, `python-analysis`) | 1 haut, corrigé en 4.6.6 | Builders de backends que notre projet Next n'utilise pas. La `zod` de l'appli est en 4.x, corrigée. |
+| `minimatch@10` (10.2.6) | ESLint, `typescript-eslint`, Stryker, `glob@13`, `vercel` | 2 modérés, corrigés en 11.x | Motifs de fichiers écrits dans nos configurations, pas d'entrée non fiable. |
+| `glob@13` | `vercel` (`@vercel/nft`) | 2 modérés, corrigés après 14.0.5 | Parcours de fichiers locaux du traçage, sur des motifs écrits par l'outil. |
+| `esbuild@0.27` (0.27.7) | `vercel` (`@vercel/backends`) | 1 modéré, corrigé en 0.28.1 | Serveur de dev d'esbuild sous Windows : jamais lancé, la CI tourne sous Linux. |
+| `esbuild@0.18` (0.18.20) | `drizzle-kit` (`@esbuild-kit/esm-loader`) | 1 modéré, corrigé en 0.25.0 | Serveur de dev d'esbuild, jamais lancé ; `drizzle-kit` ne charge même pas `@esbuild-kit`. Seule entrée « hors code servi » : `npm audit --omit=dev` compte `drizzle-kit` parce qu'il est aussi un pair facultatif de `better-auth`, jamais installé ni embarqué. Voir I3 de `security-audit-2.0.md`. |
