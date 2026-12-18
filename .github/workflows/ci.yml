@@ -13,6 +13,8 @@
 #   lighthouse → pull requests only: Lighthouse thresholds on the screens
 #   rollback-compat → pull requests only: the base's code on a database
 #             migrated by the pull request (what a rollback runs)
+#   ready   → pull requests only: one verdict over all of the above
+#             (`needs`), the check to read before merging
 #   build   → main only: builds and uploads the production deployment
 #             without putting it online (--skip-domain)
 #   release → main only, once all are green: backup, migrate, put the new
@@ -438,3 +440,33 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # Pull requests only. The one check to read before merging: every PR job
+  # above must have succeeded (a skipped or cancelled one is not ready). `if`
+  # keeps it running after a failed job; NEEDS goes through the env, never
+  # into the script text.
+  ready:
+    if: always() && github.event_name == 'pull_request'
+    needs:
+      [
+        checks,
+        e2e,
+        dependency-review,
+        supply-chain,
+        vercel-build,
+        rollback-compat,
+        smoke-local,
+        lighthouse,
+      ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: node scripts/ready-summary.mjs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
