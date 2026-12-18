@@ -38,7 +38,7 @@
   {
     "ghsa": "GHSA-c6wh-w8c3-cv3g",
     "packages": ["glob"],
-    "versions": "13.0.6",
+    "versions": "13.0.7",
     "broughtBy": "vercel (@vercel/nft)",
     "reason": "Corrigé seulement après 14.0.5 : montée majeure. Parcours de fichiers locaux du traçage de @vercel/nft, sur des motifs écrits par l'outil, pas d'entrée non fiable.",
     "outsideServedCode": false,
@@ -47,7 +47,7 @@
   {
     "ghsa": "GHSA-qxr8-q827-836c",
     "packages": ["glob"],
-    "versions": "13.0.6",
+    "versions": "13.0.7",
     "broughtBy": "vercel (@vercel/nft)",
     "reason": "Corrigé seulement après 14.0.5 : montée majeure. Parcours de fichiers locaux du traçage de @vercel/nft, sur des motifs écrits par l'outil, pas d'entrée non fiable.",
     "outsideServedCode": false,
