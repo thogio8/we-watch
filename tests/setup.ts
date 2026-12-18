@@ -16,6 +16,9 @@ afterEach(() => {
     localStorage.clear();
     sessionStorage.clear();
   }
+  // jsdom runs animation frames off one timer per file, armed with the global
+  // setTimeout: dropping a faked one would stop every later frame (motion).
+  if (vi.isFakeTimers()) vi.runOnlyPendingTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

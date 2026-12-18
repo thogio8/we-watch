@@ -259,40 +259,36 @@ describe("ListScreen", () => {
 
   it("avec la recherche : le champ est au-dessus des onglets, les résultats remplacent la liste", () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    try {
-      render(
-        <ListScreen
-          toWatch={[CHIHIRO]}
-          watched={[]}
-          onRemove={() => Promise.resolve()}
-          onUnwatch={() => Promise.resolve()}
-          onFavorite={() => Promise.resolve()}
-          search={{
-            search: () => Promise.resolve({ ok: true, results: [] }),
-            add: () => Promise.resolve(),
-          }}
-        />,
-      );
+    render(
+      <ListScreen
+        toWatch={[CHIHIRO]}
+        watched={[]}
+        onRemove={() => Promise.resolve()}
+        onUnwatch={() => Promise.resolve()}
+        onFavorite={() => Promise.resolve()}
+        search={{
+          search: () => Promise.resolve({ ok: true, results: [] }),
+          add: () => Promise.resolve(),
+        }}
+      />,
+    );
 
-      const searchbox = screen.getByRole("searchbox", {
-        name: "Ajouter un film",
-      });
-      expect(
-        searchbox.compareDocumentPosition(screen.getByRole("tablist")),
-      ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    const searchbox = screen.getByRole("searchbox", {
+      name: "Ajouter un film",
+    });
+    expect(searchbox.compareDocumentPosition(screen.getByRole("tablist"))).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
 
-      fireEvent.change(searchbox, { target: { value: "dune" } });
+    fireEvent.change(searchbox, { target: { value: "dune" } });
 
-      expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
-      expect(screen.getByText("ON CHERCHE…")).toBeVisible();
-      expect(screen.getByRole("contentinfo")).toBeVisible();
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(screen.getByText("ON CHERCHE…")).toBeVisible();
+    expect(screen.getByRole("contentinfo")).toBeVisible();
 
-      fireEvent.change(searchbox, { target: { value: "" } });
+    fireEvent.change(searchbox, { target: { value: "" } });
 
-      expect(screen.getByRole("tab", { name: "À VOIR · 1" })).toBeVisible();
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(screen.getByRole("tab", { name: "À VOIR · 1" })).toBeVisible();
   });
 
   it("affiche les attributions TMDB et JustWatch", () => {
