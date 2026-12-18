@@ -1,0 +1,10 @@
+# zizmor (job supply-chain, ci.yml): every finding of medium severity or more
+# fails the pull request, unless ignored here with its reason.
+rules:
+  # A cooldown would hold back every version update by some days: a change to
+  # how Dependabot works, for the maintainer to decide, not a workflow fix.
+  # Security updates ignore cooldowns anyway, and each update PR goes through
+  # the supply-chain checks (known advisories, registry signatures, lockfile).
+  dependabot-cooldown:
+    ignore:
+      - dependabot.yml

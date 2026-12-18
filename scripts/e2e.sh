@@ -3,7 +3,7 @@
 # (same browser, fonts and rendering here and on GitHub), so screenshots
 # compare equal everywhere. Arguments go to `playwright test`, e.g.
 #   npm run test:e2e -- --update-snapshots=all
-# `npm run test:lighthouse` passes --config=playwright.lighthouse.config.ts.
+# `npm run test:lighthouse` and `npm run test:smoke` pass their own --config.
 set -euo pipefail
 
 if [ "${PLAYWRIGHT_IN_DOCKER:-}" = 1 ]; then

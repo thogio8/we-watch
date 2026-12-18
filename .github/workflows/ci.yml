@@ -1,10 +1,20 @@
 # The only road to production (Vercel's Git auto-deploy is off, vercel.json).
 # Jobs side by side (dependency-review on pull requests only), the release waits for the others:
 #   checks  → format, lint, types, duplicates, dead code, unit tests
-#   e2e     → build + Playwright, split over four machines (the four jobs
-#             together = `npm run ci`, the local pre-push hook, lefthook.yml)
+#   e2e     → build + Playwright, split over four machines, each test three
+#             times without retry (the four jobs together = `npm run ci`,
+#             once each, the local pre-push hook, lefthook.yml)
 #   dependency-review → pull requests only: fails on a new dependency with a
 #             known high-severity vulnerability (not a `release` prerequisite)
+#   supply-chain → pull requests only: known advisories, signatures,
+#             lockfile sources, workflow audit (zizmor)
+#   vercel-build → pull requests only: the Vercel build, fake project, no secret
+#   smoke-local → pull requests only: production's smoke test on this build
+#   lighthouse → pull requests only: Lighthouse thresholds on the screens
+#   rollback-compat → pull requests only: the base's code on a database
+#             migrated by the pull request (what a rollback runs)
+#   ready   → pull requests only: one verdict over all of the above
+#             (`needs`), the check to read before merging
 #   build   → main only: builds and uploads the production deployment
 #             without putting it online (--skip-domain)
 #   release → main only, once all are green: backup, migrate, put the new
@@ -49,9 +59,11 @@ jobs:
       - run: npm ci
       - run: npm run ci:checks
 
+  # Each test three times, no retry: a flaky test fails the pull request
+  # instead of passing on its second try (nightly.yml's e2e-repeat budget).
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -66,7 +78,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Runs in the Playwright Docker image (scripts/e2e.sh).
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --repeat-each=3 --retries=0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -90,6 +102,140 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+
+  # Pull requests only. Known advisories not accepted in writing
+  # (security/accepted-advisories.json), registry signatures and lockfile
+  # sources, then the workflows themselves (zizmor, ignored findings and their
+  # reasons in .github/zizmor.yml). Install scripts never run here.
+  supply-chain:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run supply-chain
+      # Same version and threshold locally: uvx zizmor@1.33.1
+      # --min-severity=medium --config .github/zizmor.yml .
+      # Online audits read the GitHub API with the read-only token; no SARIF
+      # upload (it needs security-events: write).
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          min-severity: medium
+          config: .github/zizmor.yml
+          advanced-security: false
+
+  # Pull requests only. Production's smoke test (scripts/smoke-prod.sh, as
+  # is) on this build: next start in production mode, signup by invitation,
+  # the e2e's fake TMDB and SQLite database (playwright.smoke.config.ts).
+  smoke-local:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs in the Playwright Docker image (scripts/e2e.sh).
+      - run: npm run test:smoke
+
+  # Pull requests only. Lighthouse on the connected screens (thresholds in
+  # e2e/lighthouse/lighthouse.spec.ts).
+  lighthouse:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs in the Playwright Docker image (scripts/e2e.sh); the scores go to
+      # the job summary.
+      - run: npm run test:lighthouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-report
+          path: lighthouse-report/
+          if-no-files-found: ignore
+          retention-days: 30
+
+  # Pull requests only (main's `build` does the real one). The same CLI and
+  # `vercel build --prod` as `build`, with a fake project and fake variables,
+  # no secret: a dependency bump that breaks the Vercel build fails here, not
+  # in production. Checks the output declares vercel.json's cron.
+  vercel-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/vercel-build-check.sh
+
+  # Pull requests only. On a failed smoke test, `release` puts the previous
+  # deployment back online on the database already migrated: the base's code
+  # runs its Chromium e2e on the pull request's migrations. Always runs (a
+  # skipped job would not count as green): without a change in drizzle/, the
+  # script says so and succeeds. The whole Chromium suite on one machine, and
+  # an incompatible migration fails most tests (5.4 min with 4 workers, no
+  # retry, 2026-12-18; 2 workers here): room enough to print the verdict and
+  # upload the report, which a cancelled job would skip.
+  rollback-compat:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: pr
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: base/package-lock.json
+      # The script installs the base itself; the pull request only lends its
+      # script and its drizzle/.
+      - run: bash pr/scripts/rollback-compat.sh base pr
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: playwright-report-rollback-compat
+          path: |
+            base/playwright-report/
+            base/test-results/
+          retention-days: 7
 
   build:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
@@ -294,3 +440,33 @@ jobs:
         with:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
+
+  # Pull requests only. The one check to read before merging: every PR job
+  # above must have succeeded (a skipped or cancelled one is not ready). `if`
+  # keeps it running after a failed job; NEEDS goes through the env, never
+  # into the script text.
+  ready:
+    if: always() && github.event_name == 'pull_request'
+    needs:
+      [
+        checks,
+        e2e,
+        dependency-review,
+        supply-chain,
+        vercel-build,
+        rollback-compat,
+        smoke-local,
+        lighthouse,
+      ]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - run: node scripts/ready-summary.mjs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
