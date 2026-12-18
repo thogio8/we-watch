@@ -5,6 +5,7 @@
     "e2e/**/*.ts",
     "**/__mocks__/**/*.ts",
     "scripts/*.mjs",
-    "playwright.lighthouse.config.ts"
+    "playwright.lighthouse.config.ts",
+    "playwright.smoke.config.ts"
   ]
 }

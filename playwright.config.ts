@@ -2,6 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 import { appPort, appUrl, E2E_WORKERS, e2eEnv, workerIndexes } from "./e2e/env";
 
 const LIGHTHOUSE = /e2e\/lighthouse\//;
+const SMOKE = /e2e\/smoke\//;
 
 /**
  * End-to-end tests: the production build, served on throwaway SQLite files
@@ -10,8 +11,8 @@ const LIGHTHOUSE = /e2e\/lighthouse\//;
  */
 export default defineConfig({
   testDir: "e2e",
-  // Lighthouse runs on its own: `npm run test:lighthouse`.
-  testIgnore: LIGHTHOUSE,
+  // Each runs on its own: `npm run test:lighthouse`, `npm run test:smoke`.
+  testIgnore: [LIGHTHOUSE, SMOKE],
   globalSetup: "./e2e/global-setup.ts",
   workers: E2E_WORKERS,
   fullyParallel: true,
@@ -47,7 +48,7 @@ export default defineConfig({
       name: "iphone-webkit",
       use: { ...devices["iPhone 13"] },
       grepInvert: /@passkey/,
-      testIgnore: [LIGHTHOUSE, /visual\.spec\.ts/],
+      testIgnore: [LIGHTHOUSE, SMOKE, /visual\.spec\.ts/],
     },
   ],
   webServer: workerIndexes().map((worker) => ({
