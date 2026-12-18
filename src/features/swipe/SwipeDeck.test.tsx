@@ -688,23 +688,19 @@ describe("SwipeDeck : le moment du match", () => {
       toFake: ["setTimeout", "clearTimeout"],
       shouldAdvanceTime: true,
     });
-    try {
-      const { user } = await keepLastWish(MATCHED);
-      await screen.findByRole("dialog");
+    const { user } = await keepLastWish(MATCHED);
+    await screen.findByRole("dialog");
 
-      act(() => vi.advanceTimersByTime(60_000));
-      expect(screen.getByRole("button", { name: "↺ ANNULER" })).toBeVisible();
+    act(() => vi.advanceTimersByTime(60_000));
+    expect(screen.getByRole("button", { name: "↺ ANNULER" })).toBeVisible();
 
-      await user.click(screen.getByRole("button", { name: CONTINUE }));
-      act(() => vi.advanceTimersByTime(4_000));
-      expect(screen.getByRole("button", { name: "↺ ANNULER" })).toBeVisible();
-      act(() => vi.advanceTimersByTime(1_000));
-      expect(
-        screen.queryByRole("button", { name: "↺ ANNULER" }),
-      ).not.toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+    await user.click(screen.getByRole("button", { name: CONTINUE }));
+    act(() => vi.advanceTimersByTime(4_000));
+    expect(screen.getByRole("button", { name: "↺ ANNULER" })).toBeVisible();
+    act(() => vi.advanceTimersByTime(1_000));
+    expect(
+      screen.queryByRole("button", { name: "↺ ANNULER" }),
+    ).not.toBeInTheDocument();
   });
 
   it("une réponse « match » arrivée après une nouvelle décision sur la même carte n'ouvre rien", async () => {
