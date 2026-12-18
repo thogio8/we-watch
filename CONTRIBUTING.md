@@ -11,11 +11,13 @@ Merci d'y penser. WeWatch est un petit projet : une issue ou une pull request co
 ## Les commandes
 
 ```bash
-npm run ci              # tout ce que vérifie la CI : format, lint, types, doublons, code mort, tests, e2e
+npm run ci              # format, lint, types, doublons, code mort, tests, failles et lockfile, e2e
 npm run ci:checks       # la même chose sans l'e2e (rapide)
 npm run test:e2e        # tests de bout en bout seuls (Docker requis)
 npm run mutation        # tests de mutation : mesure la solidité des tests (environ 4 minutes en local sur un passage complet, moins ensuite : le calcul est incrémental)
 npm run test:lighthouse # Lighthouse sur les écrans connectés (Docker requis)
+npm run supply-chain    # failles connues non acceptées, signatures, sources du lockfile
+npm run test:smoke      # fumée de la prod sur le build local (Docker requis)
 ```
 
 `npm install` installe lefthook : le commit formate et lint les fichiers indexés, le push d'une branche lance `npm run ci`. Ne poussez pas au rouge.
