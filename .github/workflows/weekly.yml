@@ -1,5 +1,5 @@
-# Every Monday (Dependabot's day): mutation tests, Lighthouse on the connected
-# screens, and the OpenSSF Scorecard. None needs a secret.
+# Every Monday (Dependabot's day): mutation tests and the OpenSSF Scorecard
+# (Lighthouse runs on every pull request, ci.yml). None needs a secret.
 # GitHub switches a schedule off after 60 days without activity on a public
 # repository: run it again by hand (workflow_dispatch) or push anything.
 name: Weekly
@@ -39,29 +39,6 @@ jobs:
         with:
           name: mutation-report
           path: reports/mutation/
-          if-no-files-found: ignore
-          retention-days: 30
-
-  lighthouse:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 24
-          cache: npm
-      - run: npm ci
-      # Runs in the Playwright Docker image (scripts/e2e.sh); the scores go to
-      # the job summary.
-      - run: npm run test:lighthouse
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: lighthouse-report
-          path: lighthouse-report/
           if-no-files-found: ignore
           retention-days: 30
 
