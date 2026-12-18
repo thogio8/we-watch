@@ -20,6 +20,7 @@
     "dup": "jscpd",
     "deadcode": "knip",
     "mutation": "stryker run",
+    "audit:gate": "npm audit --json | node scripts/audit-gate.mjs --stale=warn && npm audit --omit=dev --json | node scripts/audit-gate.mjs --served",
     "ci:checks": "npm run format:check && npm run lint && npm run typecheck && npm run dup && npm run deadcode && npm run test:coverage",
     "ci": "npm run ci:checks && npm run test:e2e",
     "prepare": "lefthook install"
