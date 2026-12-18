@@ -150,11 +150,14 @@ jobs:
   # deployment back online on the database already migrated: the base's code
   # runs its Chromium e2e on the pull request's migrations. Always runs (a
   # skipped job would not count as green): without a change in drizzle/, the
-  # script says so and succeeds.
+  # script says so and succeeds. The whole Chromium suite on one machine, and
+  # an incompatible migration fails most tests (5.4 min with 4 workers, no
+  # retry, 2026-12-18; 2 workers here): room enough to print the verdict and
+  # upload the report, which a cancelled job would skip.
   rollback-compat:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -7,7 +7,9 @@
 # drizzle/, nothing to prove. Otherwise <base_dir>/drizzle becomes the pull
 # request's, then the base's whole Chromium e2e (screenshots included: the
 # base's own) runs there: its global setup migrates the worker databases with
-# the pull request's migrations. <base_dir> is modified: a throwaway checkout.
+# the pull request's migrations. No retry: an incompatible migration fails
+# most tests, and retrying each would only push the job toward its timeout.
+# <base_dir> is modified: a throwaway checkout.
 set -euo pipefail
 
 fail() {
@@ -32,7 +34,7 @@ cp -R "$pr/drizzle" "$base/drizzle"
 
 cd "$base"
 npm ci
-if ! npm run test:e2e -- --project=iphone --project=desktop; then
+if ! npm run test:e2e -- --project=iphone --project=desktop --retries=0; then
   echo "✕ l'ancien code ne tourne pas sur la base migrée : migration non rétrocompatible (CLAUDE.md, « Migrations rétrocompatibles »)"
   exit 1
 fi
