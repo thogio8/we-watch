@@ -84,7 +84,7 @@ Ne tourne que sur les PR (mon choix). `needs:` tous les jobs de la PR, `dependen
 
 ### 4.8 En local
 
-`npm run ci` (hook pre-push) gagne les contrôles rapides : `audit-gate`, `lockfile-check`. Le build Vercel, la fumée locale, le retour arrière, Lighthouse et l'e2e répété restent propres à GitHub (trop longs pour un push), mais chaque script se lance seul en local.
+`npm run ci` (hook pre-push) gagne les contrôles de chaîne d'approvisionnement (`npm run supply-chain` : `audit-gate`, `lockfile-check` et `npm audit signatures`, qui demande le réseau). Le build Vercel, la fumée locale, le retour arrière, Lighthouse et l'e2e répété restent propres à GitHub (trop longs pour un push), mais chaque script se lance seul en local.
 
 ### 4.9 Documentation
 
