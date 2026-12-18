@@ -32,7 +32,17 @@ function summarize(needs: Record<string, string> | undefined) {
   return { code: run.status, summary, out: run.stdout + run.stderr };
 }
 
-const green = { checks: "success", e2e: "success", lighthouse: "success" };
+const EXPECTED = [
+  "checks",
+  "e2e",
+  "dependency-review",
+  "supply-chain",
+  "vercel-build",
+  "rollback-compat",
+  "smoke-local",
+  "lighthouse",
+];
+const green = Object.fromEntries(EXPECTED.map((name) => [name, "success"]));
 
 describe("le résumé du job « prêt pour la prod »", () => {
   it("tout vert : PRÊT POUR LA PROD", () => {
@@ -66,6 +76,21 @@ describe("le résumé du job « prêt pour la prod »", () => {
     expect(run.summary).toContain("| nouveau | ✓ | — |");
   });
 
+  it("des résultats vides ne sont pas prêts", () => {
+    const run = summarize({});
+    expect(run.code).toBe(1);
+    expect(run.summary).not.toContain("**PRÊT POUR LA PROD**");
+  });
+
+  it("un job attendu absent n'est pas prêt et il est nommé", () => {
+    const incomplete = { ...green };
+    delete incomplete["supply-chain"];
+    const run = summarize(incomplete);
+    expect(run.code).toBe(1);
+    expect(run.summary).toContain("**PAS PRÊT** : supply-chain");
+    expect(run.summary).toContain("| supply-chain | ✕ |");
+  });
+
   it("NEEDS absent ou illisible fait échouer", () => {
     expect(summarize(undefined).code).toBe(1);
     const run = spawnSync("node", [SCRIPT], {
@@ -73,5 +98,6 @@ describe("le résumé du job « prêt pour la prod »", () => {
       encoding: "utf8",
     });
     expect(run.status).toBe(1);
+    expect(summarize([] as unknown as Record<string, string>).code).toBe(1);
   });
 });
