@@ -4,9 +4,37 @@
 import { readFileSync } from "node:fs";
 
 const REGISTRY = "https://registry.npmjs.org/";
-const { packages = {} } = JSON.parse(
-  readFileSync(process.argv[2] ?? "package-lock.json", "utf8"),
-);
+
+function fail(message) {
+  console.error(`✕ ${message}`);
+  process.exit(1);
+}
+
+/** A lockfile v2+ with a package list; anything else must never look clean. */
+function readPackages() {
+  let lock;
+  try {
+    lock = JSON.parse(
+      readFileSync(process.argv[2] ?? "package-lock.json", "utf8"),
+    );
+  } catch {
+    return fail("lockfile illisible");
+  }
+  const packages = lock?.packages;
+  if (
+    !(lock?.lockfileVersion >= 2) ||
+    typeof packages !== "object" ||
+    !packages
+  ) {
+    return fail("lockfile v2 ou plus avec une liste `packages` attendu");
+  }
+  if (Object.keys(packages).every((path) => path === "")) {
+    return fail("lockfile sans aucun paquet");
+  }
+  return packages;
+}
+
+const packages = readPackages();
 
 const problems = Object.entries(packages)
   .filter(([path, entry]) => path !== "" && entry.link !== true)
