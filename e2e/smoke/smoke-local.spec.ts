@@ -27,6 +27,8 @@ async function smoke() {
 }
 
 test("la fumée de prod passe sur le build de la PR", async ({}, testInfo) => {
+  // Worst case of the script (2 min ready wait + curls) must outlast the default 30 s.
+  test.setTimeout(240_000);
   const { code, output } = await smoke();
   await testInfo.attach("smoke-prod.sh", {
     body: output,
