@@ -1,24 +1,39 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 
 const SCRIPT = "scripts/lockfile-check.mjs";
 const REGISTRY = "https://registry.npmjs.org/";
 
 type Entry = Record<string, unknown>;
 
+const dirs: string[] = [];
+
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true });
+});
+
+function run(args: string[]) {
+  const ran = spawnSync("node", [SCRIPT, ...args], { encoding: "utf8" });
+  return { code: ran.status, out: ran.stdout + ran.stderr };
+}
+
+/** Writes `content` to a temp lockfile and checks it. */
+function checkRaw(content: string) {
+  const dir = mkdtempSync(join(tmpdir(), "lockfile-"));
+  dirs.push(dir);
+  const file = join(dir, "lock.json");
+  writeFileSync(file, content);
+  return run([file]);
+}
+
 function check(packages: Record<string, Entry> = {}, usesRepoLockfile = false) {
-  const file = join(mkdtempSync(join(tmpdir(), "lockfile-")), "lock.json");
-  writeFileSync(
-    file,
+  if (usesRepoLockfile) return run([]);
+  return checkRaw(
     JSON.stringify({ lockfileVersion: 3, packages: { "": {}, ...packages } }),
   );
-  const run = spawnSync("node", usesRepoLockfile ? [SCRIPT] : [SCRIPT, file], {
-    encoding: "utf8",
-  });
-  return { code: run.status, out: run.stdout + run.stderr };
 }
 
 const sound = {
@@ -68,5 +83,37 @@ describe("le contrôle des sources du lockfile", () => {
         "node_modules/local": { resolved: "packages/local", link: true },
       }).code,
     ).toBe(0);
+  });
+
+  it("un lockfile sans packages est refusé", () => {
+    const out = checkRaw(JSON.stringify({ lockfileVersion: 3 }));
+    expect(out.code).toBe(1);
+    expect(out.out).toContain("✕");
+  });
+
+  it("un lockfile avec la seule racine est refusé", () => {
+    const out = checkRaw(
+      JSON.stringify({ lockfileVersion: 3, packages: { "": {} } }),
+    );
+    expect(out.code).toBe(1);
+  });
+
+  it("un lockfile v1 est refusé", () => {
+    const out = checkRaw(
+      JSON.stringify({
+        lockfileVersion: 1,
+        dependencies: { a: { resolved: "git+https://evil.example/a.git" } },
+      }),
+    );
+    expect(out.code).toBe(1);
+    expect(out.out).toContain("✕");
+  });
+
+  it("un lockfile illisible est refusé", () => {
+    const out = checkRaw("not json");
+    expect(out.code).toBe(1);
+    expect(out.out).toContain("✕");
+    expect(out.out).not.toContain("at ");
+    expect(run(["/nonexistent/lock.json"]).code).toBe(1);
   });
 });
