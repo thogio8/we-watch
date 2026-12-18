@@ -6,7 +6,7 @@ Toutes les failles connues sont dans des dépendances **de développement** (out
 
 ## Règles
 
-- Un override par version majeure (`"tar@7": "^7.5.21"`) : il ne touche que les copies de cette majeure, jamais une autre (`ajv@6` d'ESLint, `zod@3` de la CLI Vercel restent les leurs).
+- Un override par version majeure (`"tar@7": "^7.5.24"`) : il ne touche que les copies de cette majeure, jamais une autre (`ajv@6` d'ESLint, `zod@3` de la CLI Vercel restent les leurs).
 - Aucune montée de version majeure par override. Pour esbuild en `0.x`, chaque version mineure est une majeure (`0.18` → `0.25` en est une).
 - Preuve que la CLI Vercel marche encore : `vercel build --prod` hors du dépôt, avec un `.vercel/project.json` factice et des variables factices, binaire natif et CLI JavaScript (`VERCEL_CLI_USE_NATIVE_BINARY=0`, qui charge les paquets du lockfile) : même `.vercel/output` qu'avant les overrides.
 - `"zod@4": "$zod"` suit la `zod` de l'appli (npm refuse un override différent d'une dépendance directe) : à retirer ou réécrire si l'appli change de version majeure de `zod`, sinon `$zod` ferait monter d'une majeure les copies `zod@4` de la CLI Vercel.
@@ -16,7 +16,8 @@ Toutes les failles connues sont dans des dépendances **de développement** (out
 
 | Paquet | Avant → après | Avis | Amené par |
 | --- | --- | --- | --- |
-| `tar@7` | 7.5.11 → 7.5.22 | GHSA-23hp-3jrh-7fpw (critique), GHSA-8x88-c5mf-7j5w, GHSA-r292-9mhp-454m, GHSA-vmf3-w455-68vh, GHSA-w8wr-v893-vjvp, GHSA-gvwx-54wh-qm9j | `vercel` (`@vercel/container`, `@vercel/nft`) |
+| `tar@7` | 7.5.11 → 7.5.24 | GHSA-23hp-3jrh-7fpw (critique), GHSA-8x88-c5mf-7j5w, GHSA-r292-9mhp-454m, GHSA-vmf3-w455-68vh, GHSA-w8wr-v893-vjvp, GHSA-gvwx-54wh-qm9j | `vercel` (`@vercel/container`, `@vercel/nft`) |
+| `undici@5` | 5.28.4 → 5.29.0 | GHSA-c76h-2ccp-4975, GHSA-cxrh-j4jr-qwg3 | `vercel`, `@vercel/node` |
 | `js-yaml@4` | 4.1.1 → 4.3.2 | GHSA-52cp-r559-cp3m, GHSA-5p4m-2wfm-xmqj, GHSA-2883-xcg3-v3hh, GHSA-h67p-54hq-rp68 | `vercel` (`@vercel/python-analysis`) |
 | `path-to-regexp@6` | 6.1.0 → 6.3.0 | GHSA-9wv6-86v2-598j | `vercel` (`@vercel/node`, `@vercel/remix-builder`) |
 | `path-to-regexp@8` | 8.3.0 → 8.4.2 | GHSA-j3q9-mxjg-w52f, GHSA-27v5-c462-wpq7 | `vercel` (`@vercel/backends`, `express`, `hono`) |
@@ -29,7 +30,7 @@ Toutes les failles connues sont dans des dépendances **de développement** (out
 
 | Paquet (copie) | Amené par | Avis | Pourquoi pas corrigé | Risque chez nous |
 | --- | --- | --- | --- | --- |
-| `undici@5` (5.28.4, 5.29.0) | `vercel`, `@vercel/node` | 18 avis, dont GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-vrm6-8vpv-qv8q, GHSA-v9p9-hfj2-hcw8, GHSA-vxpw-j846-p89q (hauts) | Corrigé seulement en 6.29.1 : montée majeure. Les copies 6, 7 et 8 sont déjà corrigées. | Client HTTP de la CLI, qui ne parle qu'à l'API Vercel (CI, job `build`) et à `@vercel/node` (`vercel dev`, jamais lancé). Pas d'entrée non fiable. |
+| `undici@5` (5.29.0) | `vercel`, `@vercel/node` | 16 avis, dont GHSA-2m5v-pch6-74hx, GHSA-qrxm-fqhp-jwvm, GHSA-vrm6-8vpv-qv8q, GHSA-v9p9-hfj2-hcw8, GHSA-vxpw-j846-p89q (hauts) | Corrigé seulement en 6.29.1 : montée majeure. Les copies 6, 7 et 8 sont déjà corrigées. | Client HTTP de la CLI, qui ne parle qu'à l'API Vercel (CI, job `build`) et à `@vercel/node` (`vercel dev`, jamais lancé). Pas d'entrée non fiable. |
 | `@fastify/busboy@2` (2.1.1) | `undici@5` | GHSA-x8mw-p69m-v3mx (haute), GHSA-gxm5-99cw-xjw9 | GHSA-x8mw-p69m-v3mx corrigé en 3.2.1, GHSA-gxm5-99cw-xjw9 en 3.2.2 : montée majeure, liée à `undici@5`. | Analyse les envois multipart reçus par `undici@5` : la CLI n'en reçoit aucun. |
 | `zod@3` (3.22.4) | `vercel` (`@vercel/backends`, `express`, `hono`, `python-analysis`) | GHSA-mrhx-c7xc-m3w5 (haute) | Corrigé seulement en 4.6.6 : montée majeure. | Sert aux builders de backends (Express, Hono, Python) de la CLI, que notre projet Next n'utilise pas. La `zod` de l'appli est en 4.6.7. |
 | `minimatch@10` (10.2.6) | ESLint, `typescript-eslint`, Stryker, `glob@13` | GHSA-g3hv-75wg-m249 (modérée) | Corrigé seulement en 11.0.1 : montée majeure. | Motifs de fichiers écrits dans nos configurations (lint, mutation, traçage des fichiers du build), pas d'entrée non fiable. |
