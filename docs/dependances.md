@@ -25,6 +25,9 @@ Toutes les failles connues sont dans des dépendances **de développement** (out
 | `ajv@8` | 8.6.3 → 8.20.0 | GHSA-2g4f-4pwh-qvx6 | `vercel` (`@vercel/static-config`) |
 | `zod@4` | 4.1.11 → 4.6.7 (`$zod`, la version de l'appli) | GHSA-mrhx-c7xc-m3w5 | `vercel` (`@vercel/cli-config`, `@vercel/sandbox`) |
 | `minimatch@10` | 10.1.1 → 10.2.6 (3 avis hauts sur 4) | GHSA-3ppc-4f35-3m26, GHSA-7r86-cg39-jmmj, GHSA-23c5-xmqv-rm74 | `vercel` (`@vercel/python-analysis`) |
+| `semver@7` | 7.5.4 → 7.8.6 | GHSA-rfgr-cjwv-66j6 | `vercel` (`@vercel/fun`) |
+| `semver@6` | 6.3.1 → 6.3.2 | GHSA-rfgr-cjwv-66j6 | ESLint (`eslint-plugin-import`, `eslint-plugin-react`, `@babel/core`), `vercel` (`@vercel/redwood`) |
+| `glob@13` | 13.0.6 → 13.0.7 (1 avis sur 3) | GHSA-3g3m-2fjr-6pw4 | `vercel` (`@vercel/nft`) |
 
 ## Écartées
 
