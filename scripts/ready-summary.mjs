@@ -17,7 +17,9 @@ const PROOF = {
 function readNeeds() {
   try {
     const needs = JSON.parse(process.env.NEEDS ?? "");
-    if (needs && typeof needs === "object") return needs;
+    if (needs && typeof needs === "object" && !Array.isArray(needs)) {
+      return needs;
+    }
   } catch {
     // Reported below: no verdict must never look like a green one.
   }
@@ -26,9 +28,12 @@ function readNeeds() {
 }
 
 const needs = readNeeds();
-const rows = Object.entries(needs).map(([name, { result }]) => ({
+// Every expected job is a row, even absent from NEEDS: a missing one proved
+// nothing. Jobs the script does not know are listed after them.
+const names = [...new Set([...Object.keys(PROOF), ...Object.keys(needs)])];
+const rows = names.map((name) => ({
   name,
-  ok: result === "success",
+  ok: needs[name]?.result === "success",
   proof: PROOF[name] ?? "—",
 }));
 const notReady = rows.filter((row) => !row.ok).map((row) => row.name);
