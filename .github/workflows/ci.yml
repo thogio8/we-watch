@@ -7,6 +7,7 @@
 #             known high-severity vulnerability (not a `release` prerequisite)
 #   supply-chain → pull requests only: known advisories, signatures,
 #             lockfile sources, workflow audit (zizmor)
+#   vercel-build → pull requests only: the Vercel build, fake project, no secret
 #   build   → main only: builds and uploads the production deployment
 #             without putting it online (--skip-domain)
 #   release → main only, once all are green: backup, migrate, put the new
@@ -123,6 +124,25 @@ jobs:
           min-severity: medium
           config: .github/zizmor.yml
           advanced-security: false
+
+  # Pull requests only (main's `build` does the real one). The same CLI and
+  # `vercel build --prod` as `build`, with a fake project and fake variables,
+  # no secret: a dependency bump that breaks the Vercel build fails here, not
+  # in production. Checks the output declares vercel.json's cron.
+  vercel-build:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: bash scripts/vercel-build-check.sh
 
   build:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
