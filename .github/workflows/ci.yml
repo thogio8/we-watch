@@ -5,6 +5,8 @@
 #             together = `npm run ci`, the local pre-push hook, lefthook.yml)
 #   dependency-review → pull requests only: fails on a new dependency with a
 #             known high-severity vulnerability (not a `release` prerequisite)
+#   supply-chain → pull requests only: known advisories, signatures,
+#             lockfile sources, workflow audit (zizmor)
 #   build   → main only: builds and uploads the production deployment
 #             without putting it online (--skip-domain)
 #   release → main only, once all are green: backup, migrate, put the new
@@ -90,6 +92,37 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+
+  # Pull requests only. Known advisories not accepted in writing
+  # (security/accepted-advisories.json), registry signatures and lockfile
+  # sources, then the workflows themselves (zizmor, ignored findings and their
+  # reasons in .github/zizmor.yml). Install scripts never run here.
+  supply-chain:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run supply-chain
+      # Same version and threshold locally: uvx zizmor@1.33.1
+      # --min-severity=medium --config .github/zizmor.yml .
+      # Online audits read the GitHub API with the read-only token; no SARIF
+      # upload (it needs security-events: write).
+      - uses: zizmorcore/zizmor-action@1b4550e929643b8b26a62303c6bd64814271a4f1 # v0.9.2
+        with:
+          version: 1.33.1
+          min-severity: medium
+          config: .github/zizmor.yml
+          advanced-security: false
 
   build:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
