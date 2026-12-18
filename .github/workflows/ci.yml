@@ -1,13 +1,16 @@
 # The only road to production (Vercel's Git auto-deploy is off, vercel.json).
 # Jobs side by side (dependency-review on pull requests only), the release waits for the others:
 #   checks  → format, lint, types, duplicates, dead code, unit tests
-#   e2e     → build + Playwright, split over four machines (the four jobs
-#             together = `npm run ci`, the local pre-push hook, lefthook.yml)
+#   e2e     → build + Playwright, split over four machines, each test three
+#             times without retry (the four jobs together = `npm run ci`,
+#             once each, the local pre-push hook, lefthook.yml)
 #   dependency-review → pull requests only: fails on a new dependency with a
 #             known high-severity vulnerability (not a `release` prerequisite)
 #   supply-chain → pull requests only: known advisories, signatures,
 #             lockfile sources, workflow audit (zizmor)
 #   vercel-build → pull requests only: the Vercel build, fake project, no secret
+#   smoke-local → pull requests only: production's smoke test on this build
+#   lighthouse → pull requests only: Lighthouse thresholds on the screens
 #   rollback-compat → pull requests only: the base's code on a database
 #             migrated by the pull request (what a rollback runs)
 #   build   → main only: builds and uploads the production deployment
@@ -54,9 +57,11 @@ jobs:
       - run: npm ci
       - run: npm run ci:checks
 
+  # Each test three times, no retry: a flaky test fails the pull request
+  # instead of passing on its second try (nightly.yml's e2e-repeat budget).
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -71,7 +76,7 @@ jobs:
           cache: npm
       - run: npm ci
       # Runs in the Playwright Docker image (scripts/e2e.sh).
-      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --repeat-each=3 --retries=0
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -126,6 +131,51 @@ jobs:
           min-severity: medium
           config: .github/zizmor.yml
           advanced-security: false
+
+  # Pull requests only. Production's smoke test (scripts/smoke-prod.sh, as
+  # is) on this build: next start in production mode, signup by invitation,
+  # the e2e's fake TMDB and SQLite database (playwright.smoke.config.ts).
+  smoke-local:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs in the Playwright Docker image (scripts/e2e.sh).
+      - run: npm run test:smoke
+
+  # Pull requests only. Lighthouse on the connected screens (thresholds in
+  # e2e/lighthouse/lighthouse.spec.ts).
+  lighthouse:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      # Runs in the Playwright Docker image (scripts/e2e.sh); the scores go to
+      # the job summary.
+      - run: npm run test:lighthouse
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lighthouse-report
+          path: lighthouse-report/
+          if-no-files-found: ignore
+          retention-days: 30
 
   # Pull requests only (main's `build` does the real one). The same CLI and
   # `vercel build --prod` as `build`, with a fake project and fake variables,
