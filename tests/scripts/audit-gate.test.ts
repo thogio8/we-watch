@@ -89,6 +89,34 @@ describe("la barrière des failles connues", () => {
     ).toBe(0);
   });
 
+  it("une revue sans date fait échouer", () => {
+    const run = gate(TAR, { list: [{ ghsa: GHSA, reviewBy: undefined }] });
+    expect(run.code).toBe(1);
+    expect(run.out).toContain(GHSA);
+  });
+
+  it("une revue mal écrite fait échouer", () => {
+    for (const reviewBy of ["2027-3-18", "2027-02-30", "18/03/2027"]) {
+      const run = gate(TAR, { list: [{ ghsa: GHSA, reviewBy }] });
+      expect(run.code).toBe(1);
+      expect(run.out).toContain(GHSA);
+    }
+  });
+
+  it("une revue à plus de 90 jours fait échouer", () => {
+    const run = gate(TAR, { list: [{ ghsa: GHSA, reviewBy: "2027-03-19" }] });
+    expect(run.code).toBe(1);
+    expect(run.out).toContain(GHSA);
+    const far = gate(TAR, { list: [{ ghsa: GHSA, reviewBy: "2099-01-01" }] });
+    expect(far.code).toBe(1);
+  });
+
+  it("une date du jour mal écrite fait échouer", () => {
+    expect(gate(TAR, { list: [{ ghsa: GHSA }], today: "2026-12-1" }).code).toBe(
+      1,
+    );
+  });
+
   it("une entrée devenue inutile avertit sur une PR", () => {
     const run = gate(audit({}), {
       list: [{ ghsa: GHSA }],

@@ -10,6 +10,17 @@ import { readFileSync } from "node:fs";
 
 const LIST = process.env.AUDIT_ACCEPTED ?? "security/accepted-advisories.json";
 const TODAY = process.env.AUDIT_TODAY ?? new Date().toISOString().slice(0, 10);
+const MAX_REVIEW_DAYS = 90;
+const DAY_MS = 86_400_000;
+
+/** A strict YYYY-MM-DD that is a real calendar day, as a UTC timestamp. */
+function dayOf(text) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(text))) return null;
+  const time = Date.parse(`${text}T00:00:00Z`);
+  const real =
+    !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
+  return real ? time : null;
+}
 
 function fail(message) {
   console.error(message);
@@ -24,6 +35,28 @@ function options(args) {
     fail(`options inconnues : ${rest.join(" ")}`);
   }
   return { served, staleFails: stale === "--stale=fail" };
+}
+
+/** Reads the list; a review date missing, misspelt or past the 90-day cap fails. */
+function readAccepted() {
+  const today = dayOf(TODAY);
+  if (today === null) fail(`date du jour illisible : ${TODAY}`);
+  const list = JSON.parse(readFileSync(LIST, "utf8"));
+  const bad = list.filter((entry) => {
+    const review = dayOf(entry.reviewBy);
+    return review === null || review > today + MAX_REVIEW_DAYS * DAY_MS;
+  });
+  if (bad.length > 0) {
+    fail(
+      bad
+        .map(
+          (entry) =>
+            `date de revue absente, mal écrite ou à plus de 90 jours : ${entry.ghsa}`,
+        )
+        .join("\n"),
+    );
+  }
+  return new Map(list.map((entry) => [entry.ghsa, entry]));
 }
 
 function readAudit() {
@@ -69,9 +102,7 @@ function problemsWith(found, accepted, served) {
 
 const { served, staleFails } = options(process.argv.slice(2));
 const found = advisories(readAudit());
-const accepted = new Map(
-  JSON.parse(readFileSync(LIST, "utf8")).map((entry) => [entry.ghsa, entry]),
-);
+const accepted = readAccepted();
 const problems = problemsWith(found, accepted, served);
 const stale = served ? [] : [...accepted.keys()].filter((id) => !found.has(id));
 
