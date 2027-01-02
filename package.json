@@ -64,7 +64,7 @@
     "lighthouse": "13.8.0",
     "prettier": "^3.10.2",
     "typescript": "^5",
-    "vercel": "65.14.0",
+    "vercel": "69.11.0",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.0.5"
   },
